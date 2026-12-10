@@ -24,7 +24,6 @@ from dashboard.pages.explainability import render_explainability_page
 from dashboard.pages.model_performance import render_model_performance_page
 from dashboard.pages.overview import render_overview_page
 from dashboard.pages.predict_flow import render_predict_flow_page
-from dashboard.pages.system_settings import render_system_settings_page
 from dashboard.styles.theme import inject_theme
 from src.config import get_app_config
 
@@ -42,8 +41,8 @@ sidebar_state = render_sidebar()
 st.markdown(
     """
     <div class="soc-banner">
-        <h1>🛡️ SMART IDS v3 — Hybrid Multi-Modal SOC Platform</h1>
-        <p>Supervised Attack Attribution (XGBoost · MLP · 1D-CNN) &nbsp;|&nbsp; Unsupervised Zero-Day Autoencoder &nbsp;|&nbsp; SHAP Explainability &nbsp;|&nbsp; Dry-Run Active Mitigation</p>
+        <h1>🛡️ Smart IDS v3 &nbsp;<span>Security Dashboard</span></h1>
+        <p>Real-time Network Intrusion Detection · CICIDS2017 · MLP · 1D-CNN · Autoencoder · XGBoost · SHAP Explainability · Dry-Run Active Mitigation</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -82,7 +81,7 @@ if src_info:
             unsafe_allow_html=True,
         )
 
-t_overview, t_data, t_perf, t_pred, t_xai, t_resp, t_sys = st.tabs(
+t_overview, t_data, t_perf, t_pred, t_xai, t_resp = st.tabs(
     [
         "🏠 Overview",
         "📊 Dataset Explorer",
@@ -90,7 +89,6 @@ t_overview, t_data, t_perf, t_pred, t_xai, t_resp, t_sys = st.tabs(
         "🔮 Predict Flow",
         "🧠 Explainability",
         "🛡️ Active Response",
-        "⚙️ System Settings",
     ]
 )
 
@@ -111,6 +109,3 @@ with t_xai:
 
 with t_resp:
     render_active_response_page(sidebar_state, overview_logs)
-
-with t_sys:
-    render_system_settings_page(sidebar_state)

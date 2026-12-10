@@ -7,11 +7,12 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.cards import render_metric_card, threat_badge_text
+from dashboard.components.cards import render_metric_card, render_section_header, threat_badge_text
 from dashboard.components.charts import (
     plot_attack_class_donut,
     plot_attack_port_heatmap,
     plot_confidence_histogram,
+    plot_model_confidence_bar,
     plot_threat_level_donut,
     plot_timeline_area,
     plot_top_attacking_ips,
@@ -25,6 +26,23 @@ from dashboard.data_access import (
 )
 from src.data.feature_engineering import SchemaValidationError
 from src.utils.model_registry import EXPECTED_MODEL_NAMES, SUPERVISED_MODEL_NAMES
+
+
+def filter_detection_logs(
+    df_logs: pd.DataFrame,
+    sel_threats: list[str] | None,
+    sel_classes: list[str] | None,
+    min_conf: float = 0.0,
+) -> pd.DataFrame:
+    """Filter detection events; empty threat/class selections keep all values unfiltered."""
+    if df_logs.empty:
+        return df_logs.copy()
+    mask = df_logs["confidence"] >= float(min_conf)
+    if sel_threats:
+        mask = mask & df_logs["threat_level"].isin(sel_threats)
+    if sel_classes:
+        mask = mask & df_logs["attack_class"].isin(sel_classes)
+    return df_logs[mask].copy()
 
 
 def model_artifact_summary(models: dict[str, Any]) -> tuple[str, str]:
@@ -106,6 +124,7 @@ def render_overview_page(sidebar_state: dict[str, Any]) -> pd.DataFrame:
     benign_count = int((df_logs["attack_class"].str.upper() == "BENIGN").sum())
     attack_count = total_flows - benign_count
     critical_count = int((df_logs["threat_level"] == "Critical").sum())
+    blocked_count = int((df_logs["action"] == "BLOCK").sum()) if "action" in df_logs.columns else 0
     anomaly_count = int(df_logs["is_anomaly"].sum()) if "is_anomaly" in df_logs.columns else 0
     det_rate = (attack_count / max(1, total_flows)) * 100.0
     artifacts = load_cached_artifacts()
@@ -121,7 +140,7 @@ def render_overview_page(sidebar_state: dict[str, Any]) -> pd.DataFrame:
     with c3:
         render_metric_card("Detected Attacks", f"{attack_count:,}", f"{det_rate:.1f}% detection rate")
     with c4:
-        render_metric_card("Critical Alerts", f"{critical_count:,}", "Immediate BLOCK tier")
+        render_metric_card("Critical Alerts", f"{critical_count:,}", f"{blocked_count:,} BLOCK-tier actions")
     with c5:
         render_metric_card("Zero-Day Anomalies", f"{anomaly_count:,}", f"MSE > {anom_thresh:.2f}")
     with c6:
@@ -132,17 +151,17 @@ def render_overview_page(sidebar_state: dict[str, Any]) -> pd.DataFrame:
         )
 
     st.markdown("---")
-    sub_log, sub_analytics, sub_map = st.tabs(
-        ["📋 Recent Security Events", "📊 Traffic & Confidence Analytics", "🗺️ Threat Map"]
-    )
+    sub_log, sub_analytics, sub_map = st.tabs(["📋 Detection Log", "📊 Analytics", "🗺️ Threat Map"])
 
     with sub_log:
+        render_section_header("Live Detection Log")
         f1, f2, f3 = st.columns(3)
         with f1:
             sel_threats = st.multiselect(
                 "Filter Threat Level",
                 options=["Low", "Medium", "High", "Critical"],
-                default=["Medium", "High", "Critical"],
+                default=[],
+                placeholder="All threat levels (select to filter)",
             )
         with f2:
             all_classes = sorted(df_logs["attack_class"].unique().tolist())
@@ -150,16 +169,12 @@ def render_overview_page(sidebar_state: dict[str, Any]) -> pd.DataFrame:
                 "Filter Attack Class",
                 options=all_classes,
                 default=all_classes,
+                placeholder="All attack classes (select to filter)",
             )
         with f3:
             min_conf_filter = st.slider("Minimum Confidence Filter", 0.0, 1.0, 0.0, 0.05)
 
-        mask = (
-            df_logs["threat_level"].isin(sel_threats)
-            & df_logs["attack_class"].isin(sel_classes)
-            & (df_logs["confidence"] >= min_conf_filter)
-        )
-        filtered = df_logs[mask].copy()
+        filtered = filter_detection_logs(df_logs, sel_threats, sel_classes, min_conf_filter)
         if not filtered.empty:
             filtered["threat_badge"] = filtered["threat_level"].map(threat_badge_text)
         st.caption(f"Showing {len(filtered):,} of {len(df_logs):,} analyzed flows")
@@ -205,24 +220,29 @@ def render_overview_page(sidebar_state: dict[str, Any]) -> pd.DataFrame:
         )
 
     with sub_analytics:
+        render_section_header("Threat Analytics")
         col_a, col_b = st.columns(2)
         with col_a:
             st.plotly_chart(plot_attack_class_donut(df_logs), use_container_width=True)
         with col_b:
             st.plotly_chart(plot_threat_level_donut(df_logs), use_container_width=True)
 
+        render_section_header("Detection Timeline & Model Confidence")
         col_c, col_d = st.columns(2)
         with col_c:
             st.plotly_chart(plot_timeline_area(df_logs), use_container_width=True)
         with col_d:
             st.plotly_chart(plot_confidence_histogram(df_logs), use_container_width=True)
+        st.plotly_chart(plot_model_confidence_bar(df_logs), use_container_width=True)
 
     with sub_map:
+        render_section_header("Top Attackers & Port Analysis")
         m1, m2 = st.columns(2)
         with m1:
             st.plotly_chart(plot_top_attacking_ips(df_logs), use_container_width=True)
         with m2:
             st.plotly_chart(plot_top_destination_ports(df_logs), use_container_width=True)
+        render_section_header("Attack Class × Port Heatmap")
         st.plotly_chart(plot_attack_port_heatmap(df_logs), use_container_width=True)
 
     return df_logs

@@ -143,6 +143,8 @@ def prepare_stub_ci_copy(src_root: Path, dest_dir: Path) -> list[str]:
             replaced_stubs.append(rel_norm)
         else:
             shutil.copy2(src, dst)
+    if not (dest_dir / "README.md").exists() and (src_root.parent / "README.md").is_file():
+        shutil.copy2(src_root.parent / "README.md", dest_dir / "README.md")
     return sorted(replaced_stubs)
 
 

@@ -20,47 +20,58 @@ CUSTOM_CSS = """
 }
 
 .stApp {
-    background: radial-gradient(circle at top right, #0d1d3a 0%, #060b16 55%, #040811 100%);
+    background: radial-gradient(circle at top right, #0f172a 0%, #0e1117 60%, #090d16 100%);
     color: var(--text-primary);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #091122 0%, #050a14 100%);
-    border-right: 1px solid var(--border-subtle);
+    background: linear-gradient(180deg, #0d1117 0%, #070b14 100%);
+    border-right: 1px solid #2a2d3e;
 }
 
 .soc-banner {
-    background: linear-gradient(135deg, rgba(16, 27, 51, 0.96) 0%, rgba(11, 24, 48, 0.92) 60%, rgba(0, 212, 255, 0.12) 100%);
-    border: 1px solid rgba(0, 212, 255, 0.30);
-    border-radius: 14px;
-    padding: 1.2rem 1.5rem;
-    margin-bottom: 1.1rem;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+    border: 1px solid #3b4a6b;
+    border-radius: 16px;
+    padding: 1.35rem 1.75rem;
+    margin-bottom: 1.2rem;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
 }
 
 .soc-banner h1 {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: 1.85rem;
     font-weight: 700;
     letter-spacing: -0.02em;
-    background: linear-gradient(90deg, #ffffff 0%, #38bdf8 60%, #00d4ff 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #e2e8f0;
+}
+
+.soc-banner h1 span {
+    color: #3b82f6;
 }
 
 .soc-banner p {
-    margin: 0.35rem 0 0 0;
-    color: var(--text-muted);
-    font-size: 0.92rem;
+    margin: 0.4rem 0 0 0;
+    color: #94a3b8;
+    font-size: 0.96rem;
+}
+
+.section-header {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    border-left: 4px solid #3b82f6;
+    padding-left: 12px;
+    margin: 16px 0 12px 0;
 }
 
 .metric-card {
-    background: linear-gradient(145deg, #101b33 0%, #0b1324 100%);
-    border: 1px solid var(--border-subtle);
+    background: linear-gradient(135deg, #1a1d2e 0%, #16213e 100%);
+    border: 1px solid #2a2d3e;
     border-radius: 12px;
     padding: 0.95rem 1.1rem;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35);
     transition: border-color 0.2s ease, transform 0.2s ease;
 }
 

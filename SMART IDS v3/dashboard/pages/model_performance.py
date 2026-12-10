@@ -8,8 +8,15 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard.components.cards import apply_soc_plotly_theme
+from dashboard.components.charts import (
+    plot_interactive_ae_mse_distribution,
+    plot_interactive_ae_percentile_tradeoff,
+    plot_interactive_confusion_matrix,
+    plot_interactive_pr_curves,
+    plot_interactive_roc_curves,
+)
 from dashboard.data_access import (
-    get_figure_path,
+    load_diagnostic_eval_payload,
     load_evaluation_summary,
     load_model_comparison_df,
     load_model_metadata,
@@ -457,28 +464,86 @@ def render_model_performance_page() -> None:
                         bd_t, bd_excl = extract_reliable_metadata(bd_ref)
                         st.caption(format_reliable_f1_footnote(bd_t, bd_excl).lstrip("> "))
 
-    # Diagnostic Figures
-    st.markdown("#### 🖼️ Confusion Matrices, ROC & Precision-Recall Curves")
-    fig_cols = st.columns(2)
-    cm_img = get_figure_path("confusion_matrices.png")
-    roc_img = get_figure_path("roc_curves.png")
-    pr_img = get_figure_path("pr_curves.png")
-    ae_img = get_figure_path("autoencoder_diagnostics.png")
-    with fig_cols[0]:
-        if cm_img:
-            st.image(
-                str(cm_img), caption="Normalized Confusion Matrices (4 Models)", use_container_width=True
+    # Interactive Diagnostic Figures
+    st.markdown("#### 📈 Interactive Confusion Matrices, ROC & Precision-Recall Curves")
+    sup_evals_map = eval_summary.get("supervised_evaluations", {})
+    curve_payload = load_diagnostic_eval_payload()
+    if not curve_payload.get("available"):
+        st.caption(
+            "Showing interactive summary fallback charts from `reports/evaluation_summary.json` "
+            "(full ROC/PR curve points require loaded model binaries via `git lfs pull`)."
+        )
+
+    fig_row1_c1, fig_row1_c2 = st.columns(2)
+    with fig_row1_c1:
+        cm_options = []
+        cm_key_map = {}
+        for display_lbl, eval_key in (
+            ("XGBoost", "XGBoost"),
+            ("1D-CNN", "CNN"),
+            ("MLP", "MLP"),
+        ):
+            if eval_key in sup_evals_map and sup_evals_map[eval_key].get("confusion_matrix_normalized"):
+                cm_options.append(display_lbl)
+                cm_key_map[display_lbl] = eval_key
+        if ae_eval.get("confusion_matrix_normalized"):
+            cm_options.append("Autoencoder (Binary)")
+
+        if cm_options:
+            sel_cm = st.selectbox("Confusion Matrix Model", options=cm_options, key="perf_cm_selector")
+            if sel_cm == "Autoencoder (Binary)":
+                fig_cm = plot_interactive_confusion_matrix(
+                    ae_eval["confusion_matrix_normalized"],
+                    ["Benign", "Attack"],
+                    "Autoencoder Anomaly Confusion Matrix (Normalized)",
+                    cm_raw=ae_eval.get("confusion_matrix_raw"),
+                )
+            else:
+                ev_cm = sup_evals_map[cm_key_map[sel_cm]]
+                cls_labels = [str(r["class_name"]) for r in ev_cm.get("per_class_metrics", [])]
+                fig_cm = plot_interactive_confusion_matrix(
+                    ev_cm["confusion_matrix_normalized"],
+                    cls_labels,
+                    f"{sel_cm} Normalized Confusion Matrix",
+                    cm_raw=ev_cm.get("confusion_matrix_raw"),
+                )
+            st.plotly_chart(fig_cm, use_container_width=True)
+
+    with fig_row1_c2:
+        curve_options = ["XGBoost", "1D-CNN", "MLP", "Unsupervised Anomaly"]
+        sel_roc = st.selectbox("ROC Curves Target", options=curve_options, key="perf_roc_selector")
+        roc_key = {"1D-CNN": "CNN"}.get(sel_roc, sel_roc)
+        fig_roc = plot_interactive_roc_curves(
+            curve_payload,
+            target_key=sel_roc,
+            fallback_per_class_auc=sup_evals_map.get(roc_key, {}).get("per_class_roc_auc"),
+            fallback_anomaly_rows=anom_comp.get("detectors"),
+        )
+        st.plotly_chart(fig_roc, use_container_width=True)
+
+    fig_row2_c1, fig_row2_c2 = st.columns(2)
+    with fig_row2_c1:
+        sel_pr = st.selectbox("Precision-Recall Curves Target", options=curve_options, key="perf_pr_selector")
+        pr_key = {"1D-CNN": "CNN"}.get(sel_pr, sel_pr)
+        fig_pr = plot_interactive_pr_curves(
+            curve_payload,
+            target_key=sel_pr,
+            fallback_per_class_ap=sup_evals_map.get(pr_key, {}).get("per_class_pr_auc"),
+            fallback_anomaly_rows=anom_comp.get("detectors"),
+        )
+        st.plotly_chart(fig_pr, use_container_width=True)
+
+    with fig_row2_c2:
+        ae_tab_trade, ae_tab_mse = st.tabs(
+            ["🎚️ Autoencoder Threshold Trade-Off", "🧬 Reconstruction MSE Separation"]
+        )
+        with ae_tab_trade:
+            st.plotly_chart(
+                plot_interactive_ae_percentile_tradeoff(ae_eval.get("percentile_sweep", [])),
+                use_container_width=True,
             )
-        if pr_img:
-            st.image(str(pr_img), caption="Precision-Recall Curves", use_container_width=True)
-    with fig_cols[1]:
-        if roc_img:
-            st.image(
-                str(roc_img), caption="One-vs-Rest & Binary Anomaly ROC Curves", use_container_width=True
-            )
-        if ae_img:
-            st.image(
-                str(ae_img),
-                caption="Autoencoder MSE Separation & Threshold Trade-off",
+        with ae_tab_mse:
+            st.plotly_chart(
+                plot_interactive_ae_mse_distribution(curve_payload, ae_eval),
                 use_container_width=True,
             )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import time
 from typing import Any
 
 import streamlit as st
@@ -62,6 +63,10 @@ def render_sidebar() -> dict[str, Any]:
             options=["Test Evaluation Split", "Upload Flow CSV", "Demo Telemetry (Synthetic)"],
             index=0,
         )
+        auto_refresh = st.toggle("🔄 Auto-Refresh (5s)", value=False)
+        if auto_refresh:
+            time.sleep(5)
+            st.rerun()
 
         st.divider()
         st.markdown("#### 🧠 Loaded Models")

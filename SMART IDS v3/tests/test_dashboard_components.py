@@ -9,12 +9,19 @@ from dashboard.components.charts import (
     plot_attack_class_donut,
     plot_attack_port_heatmap,
     plot_confidence_histogram,
+    plot_interactive_ae_mse_distribution,
+    plot_interactive_ae_percentile_tradeoff,
+    plot_interactive_confusion_matrix,
+    plot_interactive_pr_curves,
+    plot_interactive_roc_curves,
+    plot_model_confidence_bar,
     plot_threat_level_donut,
     plot_timeline_area,
     plot_top_attacking_ips,
     plot_top_destination_ports,
 )
 from dashboard.data_access import generate_demo_logs
+from dashboard.pages.overview import filter_detection_logs
 
 
 def test_dashboard_charts_and_badges_render_cleanly() -> None:
@@ -24,14 +31,47 @@ def test_dashboard_charts_and_badges_render_cleanly() -> None:
     assert "threat-critical" in threat_badge_html("Critical")
     assert "Critical" in threat_badge_text("Critical")
 
+    # Empty threat selection must keep every row; non-empty selection must filter cleanly.
+    assert len(filter_detection_logs(df_demo, [], [], 0.0)) == len(df_demo)
+    crit_only = filter_detection_logs(df_demo, ["Critical"], [], 0.0)
+    assert set(crit_only["threat_level"].unique()).issubset({"Critical"})
+    assert len(crit_only) < len(df_demo)
+
     for fig in (
         plot_attack_class_donut(df_demo),
         plot_threat_level_donut(df_demo),
         plot_timeline_area(df_demo),
         plot_confidence_histogram(df_demo),
+        plot_model_confidence_bar(df_demo),
         plot_top_attacking_ips(df_demo),
         plot_top_destination_ports(df_demo),
         plot_attack_port_heatmap(df_demo),
+        plot_interactive_confusion_matrix(
+            [[0.9, 0.1], [0.2, 0.8]], ["BENIGN", "Attack"], "CM", cm_raw=[[90, 10], [20, 80]]
+        ),
+        plot_interactive_roc_curves(
+            {"available": False},
+            "XGBoost",
+            fallback_per_class_auc={"BENIGN": 0.99, "Bot": 0.95},
+        ),
+        plot_interactive_pr_curves(
+            {"available": False},
+            "XGBoost",
+            fallback_per_class_ap={"BENIGN": 0.99, "Bot": 0.88},
+        ),
+        plot_interactive_ae_percentile_tradeoff(
+            [{"percentile": 90.0, "precision": 0.6, "recall": 0.7, "f1": 0.65, "fpr": 0.1}]
+        ),
+        plot_interactive_ae_mse_distribution(
+            {
+                "ae_mse": {
+                    "benign_log10": [-2.0, -1.8],
+                    "attack_log10": [-0.8, -0.5],
+                    "threshold": 0.02,
+                    "threshold_log10": -1.7,
+                }
+            }
+        ),
     ):
         assert fig is not None
         assert len(fig.data) >= 1
@@ -86,6 +126,7 @@ def test_streamlit_apptest_smoke_with_existing_artifacts() -> None:
     at.run()
     assert not at.exception
     assert len(at.tabs) >= 7
+    assert "System Settings" not in " ".join(str(t.label) for t in at.tabs)
     md = _rendered_markdown(at)
     assert "XGBoost Deployment Profiles" in md
     assert "class_weight" in md
@@ -104,6 +145,7 @@ def test_streamlit_apptest_graceful_degradation_without_models(tmp_path: Path, m
     from dashboard.data_access import (
         build_test_detection_logs,
         load_cached_artifacts,
+        load_diagnostic_eval_payload,
         load_model_metadata,
     )
     from src.config import get_app_config
@@ -121,6 +163,7 @@ def test_streamlit_apptest_graceful_degradation_without_models(tmp_path: Path, m
     monkeypatch.setattr("dashboard.data_access.get_app_config", lambda *args, **kwargs: cfg_copy)
     load_cached_artifacts.clear()
     build_test_detection_logs.clear()
+    load_diagnostic_eval_payload.clear()
     load_model_metadata.clear()
 
     try:
@@ -142,4 +185,5 @@ def test_streamlit_apptest_graceful_degradation_without_models(tmp_path: Path, m
     finally:
         load_cached_artifacts.clear()
         build_test_detection_logs.clear()
+        load_diagnostic_eval_payload.clear()
         load_model_metadata.clear()

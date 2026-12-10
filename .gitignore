@@ -17,15 +17,23 @@ env/
 .env
 
 # Large raw datasets & generated split binaries (keep audit JSON and .gitkeep)
-data/raw/*.csv
-data/raw/*.zip
-data/raw/*.parquet
-data/processed/*.npy
-data/processed/*.npz
-data/processed/*.parquet
-data/processed/*.csv
-data/synthetic/*.csv
-data/synthetic/*.parquet
+**/data/raw/*.csv
+**/data/raw/*.zip
+**/data/raw/*.parquet
+**/data/TrafficLabelling/
+**/data/processed/*.npy
+**/data/processed/*.npz
+**/data/processed/*.parquet
+**/data/processed/*.csv
+**/data/synthetic/*.csv
+**/data/synthetic/*.parquet
+
+# Local monolith exports & runtime logs
+timestamp_run.log
+**/.env
+**/docs/DEPI_Project_Documentation.docx
+**/docs/DEPI_Project_Documentation.pdf
+**/docs/Smart IDS v3 — DEPI Roadmap Infographic.pdf
 
 # Logs & OS files
 *.log
@@ -34,3 +42,10 @@ ids_response_log.txt
 Thumbs.db
 
 reports/incident_history.json
+
+# Locked runtime folder remnant at root
+/reports/
+
+**/reports/ids_response_log.txt
+**/reports/incident_history.json
+

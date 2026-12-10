@@ -8,9 +8,10 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.cards import threat_badge_html
+from dashboard.components.cards import render_section_header, threat_badge_html
 from dashboard.data_access import get_response_engine, load_cached_artifacts
 from src.config import get_app_config
+from src.detection.threat_scoring import THREAT_COLORS, THREAT_ICONS
 from src.utils.model_registry import SELECTABLE_MODEL_NAMES
 
 
@@ -92,6 +93,14 @@ def render_active_response_page(sidebar_state: dict[str, Any], overview_logs: pd
                 anomaly_ratio=2.5 if anom_flag else 0.5,
                 min_actionable_confidence=conf_floor,
             )
+            if decision["threat_level"] in {"High", "Critical"}:
+                st.error(
+                    f"Automated Mitigation Engaged: Flow from {ip_input} flagged for {decision['action']}."
+                )
+            else:
+                st.warning(
+                    f"⚠️ Monitoring Notice: Flow from {ip_input} falls within observation tier ({decision['action']})."
+                )
             st.markdown(
                 f"**Resolved Threat Tier:** {threat_badge_html(decision['threat_level'])} | "
                 f"`{decision.get('execution_status', 'NOT EXECUTED (dry-run)')}`",
@@ -122,36 +131,27 @@ def render_active_response_page(sidebar_state: dict[str, Any], overview_logs: pd
                     )
 
     with col_ref:
-        st.markdown("#### 📜 Four-Tier Threat Taxonomy")
-        taxonomy_df = pd.DataFrame(
-            [
-                {
-                    "Tier": "🟢 Low",
-                    "Confidence": "0.00 – 0.40 (or Benign)",
-                    "Action": "LOG",
-                    "Behavior": "Passive statistical logging",
-                },
-                {
-                    "Tier": "🟡 Medium",
-                    "Confidence": "0.40 – 0.70",
-                    "Action": "ALERT",
-                    "Behavior": "SOC/SIEM analyst review flag",
-                },
-                {
-                    "Tier": "🟠 High",
-                    "Confidence": "0.70 – 0.90",
-                    "Action": "RATE_LIMIT",
-                    "Behavior": "Simulated 100 pps ceiling",
-                },
-                {
-                    "Tier": "🔴 Critical",
-                    "Confidence": "0.90 – 1.00",
-                    "Action": "BLOCK",
-                    "Behavior": "Simulated `iptables -I INPUT 1 -s <ip> -j DROP`",
-                },
-            ]
-        )
-        st.dataframe(taxonomy_df, use_container_width=True, hide_index=True)
+        render_section_header("Response Logic Reference")
+        tier_specs = [
+            ("Low", "0% – 40% (or Benign)", "LOG — Passive statistical logging"),
+            ("Medium", "40% – 70%", "ALERT — Notify SIEM / SOC analyst"),
+            ("High", "70% – 90%", "RATE_LIMIT — Simulated 100 pps ceiling"),
+            ("Critical", "90% – 100%", "BLOCK — Simulated iptables DROP rule"),
+        ]
+        for level, conf_band, desc in tier_specs:
+            icon = THREAT_ICONS.get(level, "⚪")
+            color = THREAT_COLORS.get(level, "#3b82f6")
+            st.markdown(
+                f"""
+                <div style="border-left: 4px solid {color}; padding: 8px 14px;
+                            margin: 6px 0; background: rgba(30, 30, 50, 0.6); border-radius: 6px;">
+                    <strong style="color: {color}">{icon} {level}</strong>
+                    &nbsp;&nbsp; Confidence: {conf_band}<br>
+                    <span style="color: #94a3b8; font-size: 0.9em;">{desc}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
         st.markdown("#### 🚫 Simulated Blocked IPs Registry")
         if resp_engine.blocked_ips:

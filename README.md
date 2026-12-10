@@ -3,7 +3,7 @@
 [![CI](https://github.com/nhahub/NHA-5-211/actions/workflows/ci.yml/badge.svg)](https://github.com/nhahub/NHA-5-211/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**SMART IDS v3** is a modular CICIDS2017 network intrusion detection system pairing a production `XGBoost` multi-class classifier (alongside `MLP` and `1D-CNN` neural baselines) with benign-only zero-day anomaly tracking (`Autoencoder`, `VAE`, `One-Class SVM`, `Isolation Forest`, `LOF`), split-isolated preprocessing (`strict_leakage_check`), SHAP explainability, dry-run firewall response previews, and a 7-tab Streamlit SOC dashboard (`app.py`). Detailed architecture, preprocessing, model specs, and extended benchmarks live in [`docs/`](docs/results_details.md).
+**SMART IDS v3** is a modular CICIDS2017 network intrusion detection system pairing a production `XGBoost` multi-class classifier (alongside `MLP` and `1D-CNN` neural baselines) with benign-only zero-day anomaly tracking (`Autoencoder`, `VAE`, `One-Class SVM`, `Isolation Forest`, `LOF`), split-isolated preprocessing (`strict_leakage_check`), SHAP explainability, dry-run firewall response previews, and a 6-tab Streamlit SOC dashboard (`SMART IDS v3/app.py`). All source code and artifacts live under [`SMART IDS v3/`](SMART%20IDS%20v3/); extended benchmarks live in [`docs/results_details.md`](SMART%20IDS%20v3/docs/results_details.md).
 
 ---
 
@@ -15,7 +15,7 @@
 | **1D-CNN (Baseline)** | `smote` | 0.8447 `[0.7649, 0.8819]` | 0.3073 `[0.3019, 0.3359]` | 0.0696 |
 | **MLP (Baseline)** | `smote` | 0.7934 `[0.7544, 0.8176]` | 0.2770 `[0.2756, 0.3011]` | 0.0716 |
 
-> All-class `F1_Macro` is the headline metric throughout; per-protocol `F1_Macro_Reliable` (`0.9931` / `0.9562` / `0.9286` on `random`), which excludes rare classes with `< 30` test flows, appears only alongside `F1_Macro` in [`docs/results_details.md`](docs/results_details.md) and [`reports/model_comparison_report.md`](reports/model_comparison_report.md).
+> All-class `F1_Macro` is the headline metric throughout; per-protocol `F1_Macro_Reliable` (`0.9931` / `0.9562` / `0.9286` on `random`), which excludes rare classes with `< 30` test flows, appears only alongside `F1_Macro` in [`docs/results_details.md`](SMART%20IDS%20v3/docs/results_details.md) and [`reports/model_comparison_report.md`](SMART%20IDS%20v3/reports/model_comparison_report.md).
 
 ### Key Findings
 
@@ -47,6 +47,7 @@ On the held-out `time_block` test partition (`37,535` flows: `30,763` Benign, `6
 ### Local (Python 3.13)
 
 ```powershell
+cd "SMART IDS v3"
 uv venv --python 3.13 .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 # Place the 8 CICIDS2017 CSVs into data/raw/ (or omit for synthetic demo mode)
@@ -58,12 +59,13 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 ### Docker & Git LFS Model Artifacts
 
 ```bash
+cd "SMART IDS v3"
 git lfs install && git lfs pull   # Or: python scripts/download_models.py --repo <owner>/<repo> --tag models-v3
 docker build -t smart-ids-v3 .    # Add --build-arg REQUIRE_MODELS=true to fail if LFS stubs remain
 docker run --rm -p 8501:8501 smart-ids-v3
 ```
 
-- Core CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `ruff check`, `ruff format --check`, and `pytest` with `lfs: false` (skipping binary smoke tests cleanly when LFS pointers are unfetched; full results in [`reports/test_report.md`](reports/test_report.md)).
+- Core CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `ruff check`, `ruff format --check`, and `pytest` with `lfs: false` (skipping binary smoke tests cleanly when LFS pointers are unfetched; full results in [`reports/test_report.md`](SMART%20IDS%20v3/reports/test_report.md)).
 
 ---
 
@@ -78,7 +80,7 @@ docker run --rm -p 8501:8501 smart-ids-v3
 | [`System_Analysis_and_Design.pdf`](System_Analysis_and_Design.pdf) | Layered architecture, ERD, DFD, Sequence, State/Class diagrams & UI |
 | [`Testing_and_Final_Report.pdf`](Testing_and_Final_Report.pdf) | Implementation standards, CI/CD, 51-test matrix & benchmark summary |
 | [`User_Manual.pdf`](User_Manual.pdf) | Local & Docker setup guide + 6-tab Streamlit SOC walkthrough |
-| [`Project_Infographic.pdf`](Project_Infographic.pdf) · [`.png`](Project_Infographic.png) | Visual DEPI project roadmap infographic ([view full gallery](docs/)) |
+| [`Project_Infographic.pdf`](Project_Infographic.pdf) · [`.png`](Project_Infographic.png) | Visual DEPI project roadmap infographic ([open project folder](SMART%20IDS%20v3/)) |
 
 <details>
 <summary><strong>🖼️ View Project Roadmap Infographic</strong></summary>
@@ -92,14 +94,14 @@ docker run --rm -p 8501:8501 smart-ids-v3
 
 ## Limitations
 
-- **Random Split Optimism & Real-Timestamp `time_block`:** Random flow splitting mixes burst neighbors; the committed `time_block` run now uses real `Timestamp` ordering from the optional `data/TrafficLabelling/` corpus (`match_rate = 0.9999`), which is local-only and intentionally untracked. See [`docs/optional_data.md`](docs/optional_data.md) and [`docs/evaluation_caveats.md`](docs/evaluation_caveats.md).
-- **Rare-Class Instability & Upstream Labels:** `Heartbleed`, `Infiltration`, `Bot`, and `Web Attack` have `< 30` test flows (`< 30` reliability threshold), and Engelen et al. (2021) label corrections were absent/not applied ([`docs/optional_data.md`](docs/optional_data.md)).
+- **Random Split Optimism & Real-Timestamp `time_block`:** Random flow splitting mixes burst neighbors; the committed `time_block` run now uses real `Timestamp` ordering from the optional `data/TrafficLabelling/` corpus (`match_rate = 0.9999`), which is local-only and intentionally untracked. See [`docs/optional_data.md`](SMART%20IDS%20v3/docs/optional_data.md) and [`docs/evaluation_caveats.md`](SMART%20IDS%20v3/docs/evaluation_caveats.md).
+- **Rare-Class Instability & Upstream Labels:** `Heartbleed`, `Infiltration`, `Bot`, and `Web Attack` have `< 30` test flows (`< 30` reliability threshold), and Engelen et al. (2021) label corrections were absent/not applied ([`docs/optional_data.md`](SMART%20IDS%20v3/docs/optional_data.md)).
 - **Shortcut-Feature & Zero-Day Limits:** Global SHAP relies strongly on `Destination Port` (`delta = -0.0140` when dropped), `by_day` misses `71.71%` of unseen attacks, and unsupervised detectors (`AE`/`VAE`/`OCSVM`/`IF`/`LOF`) are supplementary signals only.
-- **Offline Batch & Dry-Run Response Scope:** Live `libpcap`/`eBPF` capture is out of scope, and `ActiveResponseEngine` outputs `NOT EXECUTED (dry-run)` firewall command previews rather than executing host rules ([`docs/evaluation_caveats.md`](docs/evaluation_caveats.md)).
+- **Offline Batch & Dry-Run Response Scope:** Live `libpcap`/`eBPF` capture is out of scope, and `ActiveResponseEngine` outputs `NOT EXECUTED (dry-run)` firewall command previews rather than executing host rules ([`docs/evaluation_caveats.md`](SMART%20IDS%20v3/docs/evaluation_caveats.md)).
 
 ---
 
 ## Security & License
 
 - **Artifact Deserialization & Integrity:** Deserializing `*.pkl` files via `joblib` executes arbitrary code. `models/MANIFEST.json` protects against corrupted or accidentally swapped artifacts, but is NOT a defense against a malicious actor who can modify both the model and the manifest; only load artifacts from trusted sources.
-- **License:** Distributed under the [MIT License](LICENSE). Full metric tables & caveats: [`docs/results_details.md`](docs/results_details.md) · [`docs/evaluation_caveats.md`](docs/evaluation_caveats.md) · [`docs/architecture.md`](docs/architecture.md) · [`docs/project_details.md`](docs/project_details.md).
+- **License:** Distributed under the [MIT License](LICENSE). Full metric tables & caveats: [`docs/results_details.md`](SMART%20IDS%20v3/docs/results_details.md) · [`docs/evaluation_caveats.md`](SMART%20IDS%20v3/docs/evaluation_caveats.md) · [`docs/architecture.md`](SMART%20IDS%20v3/docs/architecture.md) · [`docs/project_details.md`](SMART%20IDS%20v3/docs/project_details.md).

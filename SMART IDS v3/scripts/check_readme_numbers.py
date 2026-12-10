@@ -50,6 +50,14 @@ def parse_test_report_counts(test_report_text: str) -> dict[str, int] | None:
     }
 
 
+def _default_readme_path() -> Path:
+    local = PROJECT_ROOT / "README.md"
+    if local.exists():
+        return local
+    parent = PROJECT_ROOT.parent / "README.md"
+    return parent if parent.exists() else local
+
+
 def check_readme_numbers(
     readme_path: Path | None = None,
     summary_path: Path | None = None,
@@ -58,7 +66,7 @@ def check_readme_numbers(
     max_readme_lines: int = 150,
 ) -> list[str]:
     """Return a list of mismatch descriptions (empty list when everything matches)."""
-    rm_path = readme_path or (PROJECT_ROOT / "README.md")
+    rm_path = readme_path or _default_readme_path()
     sum_path = summary_path or (PROJECT_ROOT / "reports" / "evaluation_summary.json")
     tr_path = test_report_path or (PROJECT_ROOT / "reports" / "test_report.md")
     rd_path = results_details_path or (PROJECT_ROOT / "docs" / "results_details.md")

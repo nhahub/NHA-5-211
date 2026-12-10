@@ -669,7 +669,12 @@ def test_readme_numbers_match_generated_reports_and_detect_drift(tmp_path: Path)
     mismatches = check_readme_numbers()
     assert mismatches == [], f"README/doc mismatches: {mismatches}"
 
-    readme_text = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    readme_path = (
+        (PROJECT_ROOT / "README.md")
+        if (PROJECT_ROOT / "README.md").exists()
+        else (PROJECT_ROOT.parent / "README.md")
+    )
+    readme_text = readme_path.read_text(encoding="utf-8")
     assert len(readme_text.splitlines()) <= 150
     assert (
         "models/MANIFEST.json protects against corrupted or accidentally swapped artifacts"

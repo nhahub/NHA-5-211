@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import html
+
 import plotly.graph_objects as go
 import streamlit as st
 
 from src.detection.threat_scoring import THREAT_ICONS
+
+
+def render_section_header(title: str) -> None:
+    """Render a left-accented section header consistent with the SOC theme."""
+    safe_title = html.escape(title)
+    st.markdown(f'<div class="section-header">{safe_title}</div>', unsafe_allow_html=True)
 
 
 def render_metric_card(label: str, value: str, subtext: str = "") -> None:

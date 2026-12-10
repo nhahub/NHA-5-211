@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from typing import Any
 
 import numpy as np
@@ -9,7 +10,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard.components.cards import apply_soc_plotly_theme, threat_badge_html
+from dashboard.components.cards import apply_soc_plotly_theme, render_section_header, threat_badge_html
 from dashboard.data_access import get_detection_engine, load_cached_artifacts, load_test_split_sample
 from src.data.feature_engineering import SchemaValidationError
 
@@ -36,6 +37,7 @@ def render_predict_flow_page(sidebar_state: dict[str, Any]) -> None:
     tab_single, tab_batch = st.tabs(["🎛️ Single Flow Inference", "📁 Batch CSV Prediction"])
 
     with tab_single:
+        render_section_header("Single Flow Prediction")
         st.caption(
             f"Configure core flow attributes below (remaining {len(artifacts.feature_names) - 11} features default to "
             "median/baseline values from the training scaler so all inputs remain schema-consistent)."
@@ -203,6 +205,38 @@ def render_predict_flow_page(sidebar_state: dict[str, Any]) -> None:
                         unsafe_allow_html=True,
                     )
 
+                if pred.predicted_class.upper() == "BENIGN" and not pred.is_anomaly:
+                    st.success("System Secure: Network flow verified as normal traffic.")
+                else:
+                    label_desc = (
+                        f"Intrusion Detected! Class Type: {pred.predicted_class}"
+                        if pred.predicted_class.upper() != "BENIGN"
+                        else f"Zero-Day Anomaly Detected (AE MSE={pred.anomaly_score:.4f})"
+                    )
+                    st.error(f"🚨 ALERT: {label_desc}")
+                    resp_info = pred.recommended_response
+                    state_txt = (
+                        "Blocked / Dropped (Dry-Run)" if resp_info.get("blocked") else "Logged / Monitored"
+                    )
+                    st.markdown(
+                        f"""
+                        <div style="background-color: rgba(248, 113, 113, 0.14); padding: 16px;
+                                    border-radius: 10px; border-left: 6px solid #f87171; margin: 10px 0 14px 0;">
+                            <h4 style="color: #f87171; margin: 0; font-size: 1.05em;">
+                                🛡️ Active Response Engine Mitigations
+                            </h4>
+                            <p style="color: #e2e8f0; margin: 8px 0 0 0; font-size: 0.93em;">
+                                <strong>Triggered Threat Level:</strong>
+                                <span style="color:#f87171; font-weight:bold;">{html.escape(pred.threat_level)}</span><br>
+                                <strong>Automated Mitigation Action:</strong>
+                                {html.escape(str(resp_info.get("action_detail", "")))}<br>
+                                <strong>System Rule State:</strong> {html.escape(state_txt)}
+                            </p>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
                 col_p, col_s = st.columns(2)
                 with col_p:
                     prob_df = pd.DataFrame(
@@ -216,8 +250,12 @@ def render_predict_flow_page(sidebar_state: dict[str, Any]) -> None:
                         x="Probability",
                         y="Class",
                         orientation="h",
+                        color="Probability",
+                        color_continuous_scale="RdYlGn_r",
                         title=f"Per-Class Probability Distribution ({pred.selected_model})",
                     )
+                    fig_p.update_layout(coloraxis_showscale=False)
+                    fig_p.update_xaxes(tickformat=".0%")
                     st.plotly_chart(apply_soc_plotly_theme(fig_p, height=340), use_container_width=True)
 
                 with col_s:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
@@ -327,3 +328,143 @@ def get_figure_path(filename: str) -> Path | None:
     app_cfg = get_app_config()
     p = app_cfg.paths.resolve("figures_dir") / filename
     return p if p.exists() else None
+
+
+def _downsample_xy(x: np.ndarray, y: np.ndarray, max_points: int = 120) -> tuple[list[float], list[float]]:
+    """Downsample 1D curve arrays cleanly while preserving endpoints."""
+    if len(x) <= max_points:
+        return [round(float(v), 5) for v in x], [round(float(v), 5) for v in y]
+    idx = np.unique(np.linspace(0, len(x) - 1, max_points, dtype=int))
+    return [round(float(v), 5) for v in x[idx]], [round(float(v), 5) for v in y[idx]]
+
+
+@st.cache_data(show_spinner=False)
+def load_diagnostic_eval_payload(max_curve_points: int = 120) -> dict[str, Any]:
+    """Compute lightweight interactive ROC, PR, and AE MSE curves from cached models on X_test."""
+    from sklearn.metrics import auc, average_precision_score, precision_recall_curve, roc_curve
+    from sklearn.preprocessing import label_binarize
+
+    artifacts = load_cached_artifacts()
+    if not artifacts.models or artifacts.label_encoder is None:
+        return {"available": False}
+
+    app_cfg = get_app_config()
+    npz_path = app_cfg.paths.resolve("processed_data_dir") / "preprocessed_splits.npz"
+    if not npz_path.exists():
+        return {"available": False}
+
+    data = np.load(npz_path)
+    X_test = data["X_test_scaled"]
+    y_test = data["y_test"].astype(np.int64)
+    if len(X_test) == 0:
+        return {"available": False}
+
+    engine = get_detection_engine()
+    class_names = list(engine.class_names)
+    n_classes = len(class_names)
+    y_bin = label_binarize(y_test, classes=list(range(n_classes)))
+    if n_classes == 2 and y_bin.shape[1] == 1:
+        y_bin = np.hstack([1 - y_bin, y_bin])
+    y_test_binary = (y_test != int(engine.benign_index)).astype(np.int64)
+
+    supervised_curves: dict[str, dict[str, Any]] = {}
+    grid_x = np.linspace(0.0, 1.0, max_curve_points)
+    display_map = {"XGBoost": "XGBoost", "CNN": "1D-CNN", "MLP": "MLP"}
+
+    for model_key, display_name in display_map.items():
+        if model_key not in artifacts.models:
+            continue
+        probs = engine._predict_supervised_proba(X_test, model_key)
+        roc_traces: list[dict[str, Any]] = []
+        pr_traces: list[dict[str, Any]] = []
+        mean_tpr = np.zeros_like(grid_x)
+        valid_roc = 0
+
+        for i in range(min(n_classes, probs.shape[1])):
+            if len(np.unique(y_bin[:, i])) <= 1:
+                continue
+            fpr, tpr, _ = roc_curve(y_bin[:, i], probs[:, i])
+            c_auc = float(auc(fpr, tpr))
+            mean_tpr += np.interp(grid_x, fpr, tpr)
+            valid_roc += 1
+            fx, fy = _downsample_xy(fpr, tpr, max_curve_points)
+            roc_traces.append({"name": class_names[i], "auc": c_auc, "x": fx, "y": fy})
+
+            prec, rec, _ = precision_recall_curve(y_bin[:, i], probs[:, i])
+            c_ap = float(average_precision_score(y_bin[:, i], probs[:, i]))
+            # Sort by ascending recall for smooth interactive PR curves
+            rx, py = _downsample_xy(rec[::-1], prec[::-1], max_curve_points)
+            pr_traces.append({"name": class_names[i], "ap": c_ap, "x": rx, "y": py})
+
+        macro_roc = None
+        if valid_roc > 0:
+            mean_tpr /= valid_roc
+            macro_roc = {
+                "auc": float(auc(grid_x, mean_tpr)),
+                "x": [round(float(v), 5) for v in grid_x],
+                "y": [round(float(v), 5) for v in mean_tpr],
+            }
+        supervised_curves[display_name] = {
+            "roc_traces": roc_traces,
+            "macro_roc": macro_roc,
+            "pr_traces": pr_traces,
+        }
+
+    anomaly_roc_traces: list[dict[str, Any]] = []
+    anomaly_pr_traces: list[dict[str, Any]] = []
+    ae_mse_payload: dict[str, Any] = {}
+
+    if "Autoencoder" in artifacts.models and len(np.unique(y_test_binary)) > 1:
+        ae_res = engine.anomaly_detector.score(X_test)
+        ae_scores = np.asarray(ae_res.scores, dtype=np.float64)
+        score_map: dict[str, np.ndarray] = {"Autoencoder": ae_scores}
+
+        from src.models.autoencoder import compute_reconstruction_error
+
+        for variant_key in ("Autoencoder (Deep Reg)", "VAE"):
+            if variant_key in artifacts.models:
+                with contextlib.suppress(Exception):
+                    score_map[variant_key] = compute_reconstruction_error(
+                        artifacts.models[variant_key], X_test
+                    )
+        for b_name, b_det in (artifacts.anomaly_baselines or {}).items():
+            with contextlib.suppress(Exception):
+                score_map[b_name] = np.asarray(b_det.score(X_test), dtype=np.float64)
+
+        for det_name, det_scores in score_map.items():
+            fpr, tpr, _ = roc_curve(y_test_binary, det_scores)
+            fx, fy = _downsample_xy(fpr, tpr, max_curve_points)
+            anomaly_roc_traces.append({"name": det_name, "auc": float(auc(fpr, tpr)), "x": fx, "y": fy})
+
+            prec, rec, _ = precision_recall_curve(y_test_binary, det_scores)
+            rx, py = _downsample_xy(rec[::-1], prec[::-1], max_curve_points)
+            anomaly_pr_traces.append(
+                {
+                    "name": det_name,
+                    "ap": float(average_precision_score(y_test_binary, det_scores)),
+                    "x": rx,
+                    "y": py,
+                }
+            )
+
+        rng = np.random.default_rng(42)
+        ben_vals = np.log10(np.clip(ae_scores[y_test_binary == 0], 1e-12, None))
+        atk_vals = np.log10(np.clip(ae_scores[y_test_binary == 1], 1e-12, None))
+        if len(ben_vals) > 4000:
+            ben_vals = rng.choice(ben_vals, size=4000, replace=False)
+        if len(atk_vals) > 4000:
+            atk_vals = rng.choice(atk_vals, size=4000, replace=False)
+        ae_mse_payload = {
+            "benign_log10": [round(float(v), 4) for v in ben_vals],
+            "attack_log10": [round(float(v), 4) for v in atk_vals],
+            "threshold": float(engine.anomaly_detector.threshold),
+            "threshold_log10": round(float(np.log10(max(engine.anomaly_detector.threshold, 1e-12))), 4),
+        }
+
+    return {
+        "available": bool(supervised_curves or anomaly_roc_traces),
+        "supervised": supervised_curves,
+        "anomaly_roc": anomaly_roc_traces,
+        "anomaly_pr": anomaly_pr_traces,
+        "ae_mse": ae_mse_payload,
+    }
