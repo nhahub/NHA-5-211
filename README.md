@@ -67,6 +67,29 @@ docker run --rm -p 8501:8501 smart-ids-v3
 
 ---
 
+## DEPI Documentation Suite
+
+| Document | Focus |
+|---|---|
+| [`Project_Proposal.pdf`](Project_Proposal.pdf) | Project charter, six-specialist roster, objectives & scope boundaries |
+| [`Project_Planning_and_Management.pdf`](Project_Planning_and_Management.pdf) | Milestone timeline, RACI matrix, risk register & KPI attainment |
+| [`Literature_Review.pdf`](Literature_Review.pdf) | CICIDS2017 pitfalls, open-set IDS literature, grading & roadmap |
+| [`Requirements_Gathering.pdf`](Requirements_Gathering.pdf) | Stakeholders, user stories (`US-01`–`US-06`), `FR` & `NFR` specs |
+| [`System_Analysis_and_Design.pdf`](System_Analysis_and_Design.pdf) | Layered architecture, ERD, DFD, Sequence, State/Class diagrams & UI |
+| [`Testing_and_Final_Report.pdf`](Testing_and_Final_Report.pdf) | Implementation standards, CI/CD, 51-test matrix & benchmark summary |
+| [`User_Manual.pdf`](User_Manual.pdf) | Local & Docker setup guide + 6-tab Streamlit SOC walkthrough |
+| [`Project_Infographic.pdf`](Project_Infographic.pdf) · [`.png`](Project_Infographic.png) | Visual DEPI project roadmap infographic ([view full gallery](docs/)) |
+
+<details>
+<summary><strong>🖼️ View Project Roadmap Infographic</strong></summary>
+<br />
+<p align="center">
+  <img src="Project_Infographic.png" alt="SMART IDS v3 DEPI Roadmap Infographic" width="100%" />
+</p>
+</details>
+
+---
+
 ## Limitations
 
 - **Random Split Optimism & Real-Timestamp `time_block`:** Random flow splitting mixes burst neighbors; the committed `time_block` run now uses real `Timestamp` ordering from the optional `data/TrafficLabelling/` corpus (`match_rate = 0.9999`), which is local-only and intentionally untracked. See [`docs/optional_data.md`](docs/optional_data.md) and [`docs/evaluation_caveats.md`](docs/evaluation_caveats.md).
